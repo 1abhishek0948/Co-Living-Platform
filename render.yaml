@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: co-living-platform
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: bash scripts/render-start.sh
+    healthCheckPath: /api-proxy/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: "4000"
+      - key: INTERNAL_API_URL
+        value: http://127.0.0.1:4000
+      - key: NEXT_PUBLIC_API_URL
+        value: /api-proxy
+      - key: JWT_SECRET
+        generateValue: true

@@ -1,0 +1,304 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SEEKER
+  OWNER
+  ADMIN
+}
+
+enum VerificationLevel {
+  UNVERIFIED
+  BASIC
+  KYC_PENDING
+  KYC_VERIFIED
+  MANUAL_REVIEW
+}
+
+enum ListingType {
+  ROOM
+  BED
+  APARTMENT
+}
+
+enum ListingStatus {
+  DRAFT
+  PUBLISHED
+  PAUSED
+  ARCHIVED
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  SHORTLISTED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum VerificationProvider {
+  PERSONA
+  ONFIDO
+}
+
+enum ConversationType {
+  LISTING_INQUIRY
+  APPLICATION
+  SUPPORT
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  email               String               @unique
+  phoneNumber         String?              @unique
+  fullName            String
+  role                UserRole
+  city                String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  profile             UserProfile?
+  moveInIntents       MoveInIntent[]
+  roommatePreference  RoommatePreference?
+  ownedProperties     Property[]           @relation("PropertyOwner")
+  applications        Application[]
+  verificationCases   VerificationCase[]
+  verificationState   VerificationState?
+  paymentAccount      PaymentAccount?
+  conversationMembers ConversationMember[]
+  sentMessages        Message[]            @relation("MessageSender")
+  auditLogs           AuditLog[]           @relation("AuditActor")
+}
+
+model UserProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  bio            String?
+  age            Int?
+  occupation     String?
+  avatarUrl      String?
+  cleanliness    Int
+  noiseTolerance Int
+  guestFrequency Int
+  sociability    Int
+  cookingFreq    Int
+  sleepSchedule  Int
+  workFromHome   Int
+  smoking        String
+  pets           String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RoommatePreference {
+  id                     String  @id @default(cuid())
+  userId                 String  @unique
+  preferredNoise         Int
+  preferredCleanliness   Int
+  preferredGuestFreq     Int
+  preferredSocialStyle   String
+  maxRoommates           Int
+  genderPreference       String?
+  dealBreakers           Json
+  user                   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MoveInIntent {
+  id                String   @id @default(cuid())
+  userId            String
+  city              String
+  preferredAreas    Json
+  moveInWindowStart DateTime
+  moveInWindowEnd   DateTime
+  stayLengthMonths  Int
+  budgetMin         Int
+  budgetMax         Int
+  currency          String
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationState {
+  id             String            @id @default(cuid())
+  userId         String            @unique
+  level          VerificationLevel @default(UNVERIFIED)
+  emailVerified  Boolean           @default(false)
+  phoneVerified  Boolean           @default(false)
+  idVerifiedAt   DateTime?
+  riskScore      Float?
+  provider       VerificationProvider?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationCase {
+  id            String               @id @default(cuid())
+  userId        String
+  provider      VerificationProvider
+  providerRef   String               @unique
+  status        String
+  payload       Json
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Property {
+  id          String    @id @default(cuid())
+  ownerId     String
+  name        String
+  description String?
+  city        String
+  area        String
+  address1    String
+  address2    String?
+  country     String
+  latitude    Float
+  longitude   Float
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  owner       User      @relation("PropertyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  units       Unit[]
+}
+
+model Unit {
+  id            String    @id @default(cuid())
+  propertyId    String
+  name          String
+  bedrooms      Int
+  bathrooms     Int
+  baseRent      Int
+  deposit       Int
+  currency      String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  property      Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  listings      Listing[]
+}
+
+model Listing {
+  id                        String             @id @default(cuid())
+  unitId                    String
+  slug                      String             @unique
+  title                     String
+  description               String
+  listingType               ListingType
+  status                    ListingStatus      @default(DRAFT)
+  monthlyRent               Int
+  deposit                   Int
+  currency                  String
+  availableFrom             DateTime
+  minStayMonths             Int
+  maxStayMonths             Int?
+  capacity                  Int
+  vacantSlots               Int
+  requiredVerificationLevel VerificationLevel  @default(UNVERIFIED)
+  houseRules                Json
+  amenities                 Json
+  media                     Json
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+  unit                      Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  occupants                 ListingOccupant[]
+  applications              Application[]
+  conversations             Conversation[]
+}
+
+model ListingOccupant {
+  id             String   @id @default(cuid())
+  listingId      String
+  displayName    String
+  occupation     String?
+  lifestyle      Json
+  preferences    Json
+  createdAt      DateTime @default(now())
+  listing        Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+model Application {
+  id                     String             @id @default(cuid())
+  listingId              String
+  seekerId               String
+  status                 ApplicationStatus  @default(DRAFT)
+  coverNote              String?
+  compatibilityScore     Int
+  compatibilitySnapshot  Json
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  listing                Listing            @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  seeker                 User               @relation(fields: [seekerId], references: [id], onDelete: Restrict)
+}
+
+model Conversation {
+  id           String               @id @default(cuid())
+  listingId     String?
+  type         ConversationType
+  createdAt    DateTime             @default(now())
+  listing      Listing?             @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  participants ConversationMember[]
+  messages     Message[]
+}
+
+model ConversationMember {
+  id             String        @id @default(cuid())
+  conversationId String
+  userId         String
+  createdAt      DateTime      @default(now())
+  conversation   Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+}
+
+model Message {
+  id             String        @id @default(cuid())
+  conversationId String
+  senderId       String
+  body           String
+  createdAt      DateTime      @default(now())
+  conversation   Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Restrict)
+}
+
+model PaymentAccount {
+  id                String   @id @default(cuid())
+  ownerId           String   @unique
+  provider          String
+  providerAccountId String   @unique
+  onboardingState   String
+  payoutsEnabled    Boolean  @default(false)
+  chargesEnabled    Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  owner             User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ledgerEntries     PaymentLedgerEntry[]
+}
+
+model PaymentLedgerEntry {
+  id               String   @id @default(cuid())
+  paymentAccountId String
+  entryType        String
+  amount           Int
+  currency         String
+  providerRef      String
+  metadata         Json?
+  createdAt        DateTime @default(now())
+  paymentAccount   PaymentAccount @relation(fields: [paymentAccountId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String?
+  action      String
+  targetType  String
+  targetId    String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  actor       User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+}
