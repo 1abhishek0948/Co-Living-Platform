@@ -74,11 +74,5 @@ pnpm dev
 - `GET /chat/conversations/:conversationId/messages`
 - `POST /chat/conversations/:conversationId/messages`
 
-## Recommended next steps
 
-1. Replace the in-memory repository in [`apps/api/src/lib/mock-data.ts`](/Users/abhishekthakur/Downloads/All-Projects/Unified Mentor/CO-LIving/apps/api/src/lib/mock-data.ts) with Prisma-backed repositories and transactional services.
-2. Add auth with OIDC plus session/device management, then gate write routes behind RBAC/ABAC.
-3. Move verification and payment providers from placeholders to live SDK integrations with signed webhook validation.
-4. Add background workers for notifications, score recomputation, moderation, and ledger reconciliation.
-5. Expand Terraform from the starter resources into VPC, ECS services, Aurora, Redis, WAF, and CloudFront modules.
 # Co-Living-Platform
